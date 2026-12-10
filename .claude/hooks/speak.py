@@ -154,35 +154,85 @@ def clean_for_speech(text):
 # Speaking
 # --------------------------------------------------------------------------
 
+_current_player = None  # the playback process running right now
+
+
+def _is_our_script(pid):
+    """Guard against killing an unrelated process that reused an old PID."""
+    try:
+        cmd = subprocess.run(["ps", "-p", str(pid), "-o", "command="],
+                             capture_output=True, text=True).stdout
+        return "speak.py" in cmd
+    except OSError:
+        return False
+
+
 def stop_previous():
     """Stop a reply that is still being read, so voices never overlap."""
     try:
         with open(PID_FILE) as f:
             pid = int(f.read().strip())
+    except (OSError, ValueError):
+        return
+    if pid == os.getpid():
+        return
+    try:
         if platform.system() == "Windows":
+            # /T also ends the player it started.
             subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        else:
-            os.killpg(pid, signal.SIGTERM)
+        elif _is_our_script(pid):
+            os.kill(pid, signal.SIGTERM)  # its handler stops its player too
     except Exception:
         pass
 
 
+def _on_terminate(signum, frame):
+    if _current_player and _current_player.poll() is None:
+        try:
+            if platform.system() == "Windows":
+                _current_player.kill()
+            else:
+                os.killpg(_current_player.pid, signal.SIGTERM)
+        except Exception:
+            pass
+    os._exit(0)
+
+
 def run_player(cmd):
-    """Run a playback/speech command in its own process group, remembering it."""
+    """Run a playback/speech command in its own process group and wait for it."""
+    global _current_player
     kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if platform.system() == "Windows":
         kwargs["creationflags"] = 0x00000200  # CREATE_NEW_PROCESS_GROUP
     else:
         kwargs["start_new_session"] = True
-    proc = subprocess.Popen(cmd, **kwargs)
     try:
-        with open(PID_FILE, "w") as f:
-            f.write(str(proc.pid))
+        _current_player = subprocess.Popen(cmd, **kwargs)
     except OSError:
-        pass
-    proc.wait()
-    return proc.returncode == 0
+        return False
+    _current_player.wait()
+    return _current_player.returncode == 0
+
+
+def split_into_chunks(text, size=350):
+    """Split at sentence ends so the first part can play while the rest is made."""
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    chunks, cur = [], ""
+    for s in sentences:
+        if cur and len(cur) + len(s) + 1 > size:
+            chunks.append(cur)
+            cur = s
+        else:
+            cur = f"{cur} {s}".strip()
+    if cur:
+        chunks.append(cur)
+    # a short first chunk means the voice starts sooner
+    if chunks and len(chunks[0]) > 160:
+        first = re.split(r"(?<=[.!?])\s+", chunks[0], maxsplit=1)
+        if len(first) == 2:
+            chunks[0:1] = first
+    return chunks
 
 
 def synth_neural(text, out_path):
@@ -281,26 +331,46 @@ def speak(text, out_path=None):
         return synth_neural(text, out_path)
 
     stop_previous()
-    # Cloud sessions have no speakers: keep the audio so it can be sent along.
-    remote = os.environ.get("CLAUDE_CODE_REMOTE", "").lower() in ("1", "true")
-
-    fd, tmp = tempfile.mkstemp(suffix=".mp3", prefix="claude-voice-")
-    os.close(fd)
     try:
-        if synth_neural(text, tmp):
-            shutil.copyfile(tmp, LAST_AUDIO)
-            if remote:
-                return True
-            if play_file(tmp):
-                return True
-        if remote:
-            return False
-        return speak_builtin(text)
+        with open(PID_FILE, "w") as f:
+            f.write(str(os.getpid()))
+    except OSError:
+        pass
+    signal.signal(signal.SIGTERM, _on_terminate)
+
+    # Cloud sessions have no speakers: save the audio instead of playing it.
+    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() in ("1", "true"):
+        return synth_neural(text, LAST_AUDIO)
+
+    # Make the audio in parts, several at once, and play each part in order as
+    # soon as it is ready: the voice starts within seconds even for long replies.
+    from concurrent.futures import ThreadPoolExecutor
+
+    chunks = split_into_chunks(text)
+    workdir = tempfile.mkdtemp(prefix="claude-voice-")
+
+    def make(i):
+        path = os.path.join(workdir, f"{i:03d}.mp3")
+        return path if synth_neural(chunks[i], path) else None
+
+    pool = ThreadPoolExecutor(max_workers=4)
+    try:
+        jobs = [pool.submit(make, i) for i in range(len(chunks))]
+        played_any = False
+        for i, job in enumerate(jobs):
+            path = job.result()
+            if path and play_file(path):
+                played_any = True
+                continue
+            # Neural voice unavailable (offline / not installed / no player):
+            # read the rest with the computer's built-in voice.
+            for j in jobs[i + 1:]:
+                j.cancel()
+            return speak_builtin(" ".join(chunks[i:])) or played_any
+        return True
     finally:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
+        pool.shutdown(wait=False, cancel_futures=True)
+        shutil.rmtree(workdir, ignore_errors=True)
 
 
 def main():
