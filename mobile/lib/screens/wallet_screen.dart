@@ -19,21 +19,11 @@ class WalletScreen extends StatefulWidget {
 class _WalletScreenState extends State<WalletScreen> {
   WalletDetail? wallet;
   String? error;
-  final amount = TextEditingController();
-  final description = TextEditingController(text: 'Wallet top-up');
-  bool saving = false;
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    amount.dispose();
-    description.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -46,26 +36,8 @@ class _WalletScreenState extends State<WalletScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _credit() async {
-    setState(() => saving = true);
-    try {
-      await context.read<SessionController>().api.testCredit(
-        widget.studentId,
-        int.parse(amount.text),
-        description.text,
-      );
-      amount.clear();
-      await _load();
-    } on ApiException catch (e) {
-      if (mounted) showError(context, e);
-    } finally {
-      if (mounted) setState(() => saving = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final admin = context.watch<SessionController>().isAdmin;
     final wallet = this.wallet;
     return Scaffold(
       appBar: AppBar(title: const Text('Wallet')),
@@ -92,29 +64,6 @@ class _WalletScreenState extends State<WalletScreen> {
                     ),
                   ),
                 ),
-                if (admin) ...[
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Add money for meals. This is recorded in the student’s wallet history.',
-                    style: TextStyle(color: muted, height: 1.4),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: amount,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Amount (RWF)'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: description,
-                    decoration: const InputDecoration(labelText: 'Note'),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: saving ? null : _credit,
-                    child: Text(saving ? 'Adding money…' : 'Add money'),
-                  ),
-                ],
                 const SizedBox(height: 24),
                 const Text('History', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: navy)),
                 const SizedBox(height: 8),

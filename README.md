@@ -17,7 +17,7 @@ The repository already contained a NestJS starter in `backend/`. This phase buil
 - Register, search, edit, and deactivate students with unique IDs, school, and class
 - Enroll Live20R fingerprints for canteen payments (mobile staff app)
 - One wallet per student, balances in integer RWF
-- Administrator **test credits** for development only, posted to the ledger
+- Wallets are funded only by Mobile Money top-ups (parents, students, WhatsApp)
 - Canteen accounts with earnings history (no withdrawals)
 - Purchase flow: fingerprint identifies student → optional PIN → amount → atomic debit/credit
 - Double-entry ledger, idempotent purchases, no silent edits/deletes of posted entries
@@ -96,11 +96,11 @@ npm test
 npm run test:e2e
 ```
 
-Unit tests cover purchases, insufficient balance, duplicate idempotency keys, PIN lockout, test credits, and balanced ledger reversals. They do not require PostgreSQL.
+Unit tests cover purchases, insufficient balance, duplicate idempotency keys, and balanced ledger reversals. They do not require PostgreSQL.
 
 ## Definition of done (Phase 1)
 
-An administrator can register a student, enroll a fingerprint, issue a test credit, register a canteen, and process a purchase that debits the student wallet and credits the canteen. All records persist in PostgreSQL.
+An administrator can register a student, enroll a fingerprint, register a canteen, and process a purchase that debits the student wallet and credits the canteen. All records persist in PostgreSQL.
 
 ## Out of scope
 

@@ -82,19 +82,6 @@ export class PaymentsService {
     });
 
     if (!this.intouch.configured()) {
-      if (this.config.get('PARENT_TOPUP_DIRECT') === 'true') {
-        return this.applySuccess(intent, {
-          pending: false,
-          success: true,
-          failed: false,
-          responseCode: 'DIRECT',
-          status: 'Successfull',
-          transactionId: `direct-${idempotencyKey}`,
-          referenceNo: null,
-          statusDesc: 'Direct credit without Intouch',
-          message: null,
-        });
-      }
       await this.prisma.paymentIntent.update({
         where: { id: intent.id },
         data: { status: PaymentIntentStatus.FAILED, statusDesc: 'Intouch is not configured' },

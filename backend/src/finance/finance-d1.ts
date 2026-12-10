@@ -15,7 +15,7 @@ import {
   isUniqueError,
   runBatch,
 } from '../prisma/d1-batch';
-import type { ParentTopUpInput, PurchaseInput, ReverseInput, TestCreditInput } from './finance.service';
+import type { ParentTopUpInput, PurchaseInput, ReverseInput } from './finance.service';
 
 const eventInclude = {
   entries: true,
@@ -194,78 +194,6 @@ export async function d1ParentTopUp(prisma: PrismaService, input: ParentTopUpInp
   });
   const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id: student.wallet.id } });
   return { event, wallet, feeRwf: input.feeRwf, studentCreditRwf: input.studentCreditRwf };
-}
-
-export async function d1TestCredit(prisma: PrismaService, input: TestCreditInput) {
-  const duplicate = await existingEvent(prisma, input.idempotencyKey);
-  if (duplicate) return { event: duplicate, duplicate: true as const };
-
-  const student = await prisma.student.findUnique({
-    where: { id: input.studentId },
-    include: { wallet: true },
-  });
-  if (!student?.wallet) throw new NotFoundException('Student wallet not found');
-  if (student.status !== StudentStatus.ACTIVE) {
-    throw new BadRequestException('Cannot credit a deactivated student');
-  }
-
-  const createdAt = now();
-  const eventId = randomUUID();
-  try {
-    await runBatch(
-      [
-        ...checkedUpdate(
-          `UPDATE "Wallet" SET "balanceRwf" = "balanceRwf" + ?, "updatedAt" = ? WHERE "id" = ?`,
-          input.amountRwf,
-          createdAt,
-          student.wallet.id,
-        ),
-        clearGuard(),
-        insertEvent({
-          id: eventId,
-          type: FinancialEventType.TEST_CREDIT,
-          amountRwf: input.amountRwf,
-          description: input.description ?? 'Administrator test credit (development only)',
-          idempotencyKey: input.idempotencyKey,
-          studentId: student.id,
-          walletId: student.wallet.id,
-          canteenId: null,
-          cardId: null,
-          createdById: input.actorId,
-          reversesEventId: null,
-          createdAt,
-        }),
-        insertEntry({
-          eventId,
-          accountType: LedgerAccountType.SYSTEM_TEST_FUND,
-          side: LedgerEntrySide.DEBIT,
-          amountRwf: input.amountRwf,
-          createdAt,
-        }),
-        insertEntry({
-          eventId,
-          accountType: LedgerAccountType.STUDENT_WALLET,
-          side: LedgerEntrySide.CREDIT,
-          amountRwf: input.amountRwf,
-          walletId: student.wallet.id,
-          createdAt,
-        }),
-      ],
-      'Could not credit this wallet',
-    );
-  } catch (error) {
-    if (!isUniqueError(error)) throw error;
-    const event = await existingEvent(prisma, input.idempotencyKey);
-    if (event) return { event, duplicate: true as const };
-    throw error;
-  }
-
-  const event = await prisma.financialEvent.findUniqueOrThrow({
-    where: { id: eventId },
-    include: { entries: true, student: true, wallet: true },
-  });
-  const wallet = await prisma.wallet.findUniqueOrThrow({ where: { id: student.wallet.id } });
-  return { event, wallet };
 }
 
 export async function d1Purchase(prisma: PrismaService, input: PurchaseInput) {

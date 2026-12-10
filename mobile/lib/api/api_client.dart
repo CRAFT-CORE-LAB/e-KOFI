@@ -581,12 +581,9 @@ class ApiClient {
         );
         return;
       case 'testCredit':
-        final studentId = action.body['studentId'] as String;
-        await _request(
-          'POST',
-          '/wallets/student/$studentId/test-credit',
-          body: action.body,
-        );
+        // Test credits were removed from the server. Drop any still queued on this
+        // device so they do not block the actions behind them; the next refresh
+        // replaces the balance this device added locally.
         return;
       case 'enrollFingerprint':
         await _request('POST', '/fingerprints/enroll', body: action.body);
@@ -810,42 +807,6 @@ class ApiClient {
           .map((e) => LedgerEvent.fromJson(e))
           .toList();
       return WalletDetail(id: walletId, balanceRwf: balance, student: student, history: history);
-    }
-  }
-
-  Future<void> testCredit(String studentId, int amountRwf, String description) async {
-    final body = {
-      'amountRwf': amountRwf,
-      'description': description,
-      'idempotencyKey': _uuid.v4(),
-      'studentId': studentId,
-    };
-    if (!await connectivity.checkOnline()) {
-      await _enqueueOnly('testCredit', body);
-      final rows = await local.loadStudentList();
-      if (rows != null) {
-        final row = rows.where((e) => e['id'] == studentId).firstOrNull;
-        if (row != null) {
-          final wallet = row['wallet'];
-          final current = wallet is Map ? wallet['balanceRwf'] as int? ?? 0 : 0;
-          await local.patchStudentBalance(studentId, current + amountRwf);
-        }
-      }
-      return;
-    }
-    try {
-      await _request(
-        'POST',
-        '/wallets/student/$studentId/test-credit',
-        body: {
-          'amountRwf': amountRwf,
-          'description': description,
-          'idempotencyKey': body['idempotencyKey'],
-        },
-      );
-    } catch (error) {
-      if (!_isConnectionFailure(error)) rethrow;
-      await _enqueueOnly('testCredit', body);
     }
   }
 

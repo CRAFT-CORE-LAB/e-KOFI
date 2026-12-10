@@ -226,22 +226,6 @@ describe('FinanceService', () => {
     expect(db.events.size).toBe(1);
   });
 
-  it('records a test credit in a balanced ledger', async () => {
-    const result = await service.testCredit({
-      studentId,
-      amountRwf: 1000,
-      idempotencyKey: 'credit-1',
-      actorId: 'admin-1',
-    });
-    expect(db.wallets.get(walletId)!.balanceRwf).toBe(11000);
-    expect(result.event.entries).toHaveLength(2);
-    const debit = result.event.entries.find((e: any) => e.side === 'DEBIT');
-    const credit = result.event.entries.find((e: any) => e.side === 'CREDIT');
-    expect(debit.accountType).toBe('SYSTEM_TEST_FUND');
-    expect(credit.accountType).toBe('STUDENT_WALLET');
-    expect(debit.amountRwf).toBe(credit.amountRwf);
-  });
-
   it('keeps purchase and reversal ledgers balanced', async () => {
     const purchase = await buy();
     const reversal = await service.reverse({

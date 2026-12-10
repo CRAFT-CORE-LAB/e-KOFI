@@ -8,7 +8,7 @@ async function main() {
   const cashierHash = await bcrypt.hash('Cashier123!', 12);
   const pinHash = await bcrypt.hash('2468', 12);
 
-  const admin = await prisma.user.upsert({
+  await prisma.user.upsert({
     where: { email: 'admin@ekofi.local' },
     update: {},
     create: {
@@ -19,7 +19,7 @@ async function main() {
     },
   });
 
-  const cashier = await prisma.user.upsert({
+  await prisma.user.upsert({
     where: { email: 'cashier@ekofi.local' },
     update: {},
     create: {
@@ -76,7 +76,7 @@ async function main() {
     create: { schoolId: school.id, name: 'S1 B' },
   });
 
-  const aime = await prisma.student.upsert({
+  await prisma.student.upsert({
     where: { studentCode: 'STU-000001' },
     update: {},
     create: {
@@ -90,10 +90,9 @@ async function main() {
       pinEnabled: true,
       wallet: { create: { balanceRwf: 0 } },
     },
-    include: { wallet: true },
   });
 
-  const keza = await prisma.student.upsert({
+  await prisma.student.upsert({
     where: { studentCode: 'STU-000002' },
     update: {},
     create: {
@@ -105,7 +104,6 @@ async function main() {
       status: StudentStatus.ACTIVE,
       wallet: { create: { balanceRwf: 0 } },
     },
-    include: { wallet: true },
   });
 
   await prisma.student.upsert({
@@ -122,7 +120,7 @@ async function main() {
     },
   });
 
-  const canteen = await prisma.canteen.upsert({
+  await prisma.canteen.upsert({
     where: { schoolId_name: { schoolId: school.id, name: 'Main Canteen' } },
     update: {},
     create: {
@@ -130,105 +128,7 @@ async function main() {
       schoolId: school.id,
       account: { create: { balanceRwf: 0 } },
     },
-    include: { account: true },
   });
-
-  const aimeWallet = aime.wallet ?? (await prisma.wallet.findUnique({ where: { studentId: aime.id } }));
-  const kezaWallet = keza.wallet ?? (await prisma.wallet.findUnique({ where: { studentId: keza.id } }));
-
-  if (!aimeWallet || !kezaWallet || !canteen.account) {
-    throw new Error('Seed wallets or canteen account missing');
-  }
-
-  const creditKey = 'seed-test-credit-aime';
-  const existingCredit = await prisma.financialEvent.findUnique({
-    where: { idempotencyKey: creditKey },
-  });
-
-  if (!existingCredit) {
-    await prisma.$transaction(async (tx) => {
-      await tx.wallet.update({
-        where: { id: aimeWallet.id },
-        data: { balanceRwf: { increment: 15000 } },
-      });
-      await tx.financialEvent.create({
-        data: {
-          type: 'TEST_CREDIT',
-          amountRwf: 15000,
-          description: 'Development test credit',
-          idempotencyKey: creditKey,
-          studentId: aime.id,
-          walletId: aimeWallet.id,
-          createdById: admin.id,
-          entries: {
-            create: [
-              {
-                accountType: 'SYSTEM_TEST_FUND',
-                side: 'DEBIT',
-                amountRwf: 15000,
-              },
-              {
-                accountType: 'STUDENT_WALLET',
-                side: 'CREDIT',
-                amountRwf: 15000,
-                walletId: aimeWallet.id,
-              },
-            ],
-          },
-        },
-      });
-    });
-  }
-
-  const purchaseKey = 'seed-purchase-aime-lunch';
-  const existingPurchase = await prisma.financialEvent.findUnique({
-    where: { idempotencyKey: purchaseKey },
-  });
-
-  if (!existingPurchase) {
-    await prisma.$transaction(async (tx) => {
-      const wallet = await tx.wallet.findUniqueOrThrow({ where: { id: aimeWallet.id } });
-      if (wallet.balanceRwf < 2500) {
-        return;
-      }
-      await tx.wallet.update({
-        where: { id: aimeWallet.id },
-        data: { balanceRwf: { decrement: 2500 } },
-      });
-      await tx.canteenAccount.update({
-        where: { id: canteen.account!.id },
-        data: { balanceRwf: { increment: 2500 } },
-      });
-      await tx.financialEvent.create({
-        data: {
-          type: 'PURCHASE',
-          amountRwf: 2500,
-          description: 'Seed lunch purchase',
-          idempotencyKey: purchaseKey,
-          studentId: aime.id,
-          walletId: aimeWallet.id,
-          canteenId: canteen.id,
-          createdById: cashier.id,
-          entries: {
-            create: [
-              {
-                accountType: 'STUDENT_WALLET',
-                side: 'DEBIT',
-                amountRwf: 2500,
-                walletId: aimeWallet.id,
-              },
-              {
-                accountType: 'CANTEEN_ACCOUNT',
-                side: 'CREDIT',
-                amountRwf: 2500,
-                canteenAccountId: canteen.account!.id,
-              },
-            ],
-          },
-        },
-      });
-    });
-  }
 
   console.log('Seed complete.');
   console.log('Admin:   admin@ekofi.local / Admin123!');

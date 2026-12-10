@@ -7,11 +7,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
-import { randomUUID } from 'crypto';
 import { FinancialEventStatus, FinancialEventType, StudentStatus } from '../domain/enums';
 import { usingD1 } from '../prisma/d1-batch';
 import { PrismaService } from '../prisma/prisma.service';
-import { d1ParentTopUp, d1Purchase, d1Reverse, d1TestCredit } from './finance-d1';
+import { d1ParentTopUp, d1Purchase, d1Reverse } from './finance-d1';
 
 export type PurchaseInput = {
   amountRwf: number;
@@ -20,14 +19,6 @@ export type PurchaseInput = {
   pin?: string;
   description?: string;
   identifiedBy?: string;
-  idempotencyKey: string;
-  actorId: string;
-};
-
-export type TestCreditInput = {
-  studentId: string;
-  amountRwf: number;
-  description?: string;
   idempotencyKey: string;
   actorId: string;
 };
@@ -142,64 +133,6 @@ export class FinanceService {
 
         const wallet = await tx.wallet.findUniqueOrThrow({ where: { id: student.wallet.id } });
         return { event, wallet, feeRwf: input.feeRwf, studentCreditRwf: input.studentCreditRwf };
-      });
-    });
-  }
-
-  async testCredit(input: TestCreditInput) {
-    this.assertPositiveAmount(input.amountRwf);
-    return this.withIdempotency(input.idempotencyKey, async () => {
-      if (usingD1()) return d1TestCredit(this.prisma, input);
-      return this.prisma.$transaction(async (tx) => {
-        const duplicate = await this.findDuplicate(tx, input.idempotencyKey);
-        if (duplicate) return duplicate;
-
-        const student = await tx.student.findUnique({
-          where: { id: input.studentId },
-          include: { wallet: true },
-        });
-        if (!student?.wallet) {
-          throw new NotFoundException('Student wallet not found');
-        }
-        if (student.status !== StudentStatus.ACTIVE) {
-          throw new BadRequestException('Cannot credit a deactivated student');
-        }
-
-        await tx.wallet.update({
-          where: { id: student.wallet.id },
-          data: { balanceRwf: { increment: input.amountRwf } },
-        });
-
-        const event = await tx.financialEvent.create({
-          data: {
-            type: FinancialEventType.TEST_CREDIT,
-            amountRwf: input.amountRwf,
-            description: input.description ?? 'Administrator test credit (development only)',
-            idempotencyKey: input.idempotencyKey,
-            studentId: student.id,
-            walletId: student.wallet.id,
-            createdById: input.actorId,
-            entries: {
-              create: [
-                {
-                  accountType: 'SYSTEM_TEST_FUND',
-                  side: 'DEBIT',
-                  amountRwf: input.amountRwf,
-                },
-                {
-                  accountType: 'STUDENT_WALLET',
-                  side: 'CREDIT',
-                  amountRwf: input.amountRwf,
-                  walletId: student.wallet.id,
-                },
-              ],
-            },
-          },
-          include: { entries: true, student: true, wallet: true },
-        });
-
-        const wallet = await tx.wallet.findUniqueOrThrow({ where: { id: student.wallet.id } });
-        return { event, wallet };
       });
     });
   }
@@ -486,9 +419,5 @@ export class FinanceService {
       }
       throw error;
     }
-  }
-
-  newIdempotencyKey() {
-    return randomUUID();
   }
 }
