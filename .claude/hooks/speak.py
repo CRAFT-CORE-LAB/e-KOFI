@@ -257,6 +257,27 @@ def synth_neural(text, out_path):
         return False
 
 
+def synth_neural_fast(text, out_path):
+    """One mp3 for the whole text, made in parts at once and joined in order."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    chunks = split_into_chunks(text)
+    workdir = tempfile.mkdtemp(prefix="claude-voice-")
+    paths = [os.path.join(workdir, f"{i:03d}.mp3") for i in range(len(chunks))]
+    try:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            ok = list(pool.map(synth_neural, chunks, paths))
+        if not chunks or not all(ok):
+            return False
+        with open(out_path, "wb") as out:  # the parts share one format, so they join cleanly
+            for p in paths:
+                with open(p, "rb") as f:
+                    out.write(f.read())
+        return True
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 def play_file(path):
     system = platform.system()
     if system == "Darwin":
@@ -328,7 +349,7 @@ def speak_builtin(text):
 def speak(text, out_path=None):
     os.makedirs(STATE_DIR, exist_ok=True)
     if out_path:
-        return synth_neural(text, out_path)
+        return synth_neural_fast(text, out_path)
 
     stop_previous()
     try:
@@ -340,7 +361,7 @@ def speak(text, out_path=None):
 
     # Cloud sessions have no speakers: save the audio instead of playing it.
     if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() in ("1", "true"):
-        return synth_neural(text, LAST_AUDIO)
+        return synth_neural_fast(text, LAST_AUDIO)
 
     # Make the audio in parts, several at once, and play each part in order as
     # soon as it is ready: the voice starts within seconds even for long replies.

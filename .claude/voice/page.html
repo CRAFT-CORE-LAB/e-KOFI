@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude's voice</title>
+<meta name="claude:search" content="A voice player that reads Claude's latest reply aloud in a natural woman's voice. Tap the large round play button to listen, follow the progress bar, change the speed, and read the same reply as text below. It looks like a calm voice-message player on a deep teal background with a coral play button and a moving sound wave.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, warm, personal: a voice message left for you.
+   IDEA: a voice-message player: one big button, a live wave, the words beneath.
+   PICTURE: coral play button inside soft rings, with a sound wave drawn from the real audio.
+   COLOUR and TYPE: deep teal field, coral accent, white ink; Figtree throughout.
+   LAYOUT: one centred column; player first, text card below; stacks naturally on phones. */
+:root{color-scheme:dark;--bg:light-dark(#0f3b3a,#0a2827);--ink:#f4f7f6;--soft:#b7cfcc;--coral:#ff7a59;--panel:light-dark(#13504e,#0f3634);--line:rgba(255,255,255,.14)}
+:root[data-theme=light]{--bg:#0f3b3a;--panel:#13504e}
+:root[data-theme=dark]{--bg:#0a2827;--panel:#0f3634}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:clamp(28px,6vw,64px) max(5vw,16px) 64px}
+h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 28px;font-size:16px}
+.player{display:grid;justify-items:center;gap:22px;padding:clamp(24px,5vw,40px) 16px;border-radius:28px;background:var(--panel)}
+.stage{position:relative;width:min(100%,520px);height:200px;display:grid;place-items:center}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.ring{position:absolute;width:150px;height:150px;border-radius:50%;border:2px solid var(--coral);opacity:0}
+.playing .ring{animation:ring 2.4s ease-out infinite}.playing .ring.b{animation-delay:1.2s}
+@keyframes ring{from{transform:scale(.8);opacity:.55}to{transform:scale(1.6);opacity:0}}
+#play{position:relative;width:132px;height:132px;border-radius:50%;border:0;background:var(--coral);color:#2a0f06;cursor:pointer;display:grid;place-items:center;box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 -6px 0 rgba(0,0,0,.12);transition:transform .15s}
+#play:hover{transform:scale(1.04)}#play:active{transform:scale(.97)}
+#play:focus-visible,.chip:focus-visible,#seek:focus-visible{outline:3px solid #fff;outline-offset:4px}
+#play svg{width:52px;height:52px}
+.hint{color:var(--soft);font-size:15px;margin:0;text-align:center;min-height:1.6em}
+.bar{width:min(100%,520px);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;font-variant-numeric:tabular-nums;font-size:14px;color:var(--soft);white-space:nowrap}
+#seek{width:100%;accent-color:var(--coral);height:28px;cursor:pointer}
+.speeds{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{min-height:44px;min-width:56px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 15px Figtree,system-ui,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:#0f3b3a;border-color:var(--ink)}
+.text{margin-top:28px;padding:clamp(20px,4vw,32px);border-radius:22px;border:1px solid var(--line)}
+.text h2{font-size:17px;margin:0 0 10px;color:var(--soft);font-weight:600}
+.text p{margin:0 0 14px;max-width:68ch}.text p:last-child{margin:0}
+.err{color:#ffd2c4}
+.fresh #play{animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{transform:scale(1.07);box-shadow:0 0 0 14px rgba(255,122,89,.25),0 14px 34px rgba(0,0,0,.35)}}
+@media(prefers-reduced-motion:reduce){.playing .ring,.fresh #play{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Claude's voice</h1>
+  <p class="sub" id="sub">Latest reply, read by Ava</p>
+
+  <section class="player" id="player" aria-label="Voice player">
+    <div class="stage">
+      <canvas id="wave" aria-hidden="true"></canvas>
+      <span class="ring"></span><span class="ring b"></span>
+      <button id="play" aria-label="Play">
+        <svg id="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
+      </button>
+    </div>
+    <p class="hint" id="hint">Tap the button to hear the reply</p>
+    <div class="bar">
+      <span id="cur">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+      <span id="dur">0:00</span>
+    </div>
+    <div class="speeds" role="group" aria-label="Speed">
+      <button class="chip" data-r="0.9" aria-pressed="false">0.9×</button>
+      <button class="chip" data-r="1" aria-pressed="true">1×</button>
+      <button class="chip" data-r="1.25" aria-pressed="false">1.25×</button>
+      <button class="chip" data-r="1.5" aria-pressed="false">1.5×</button>
+    </div>
+  </section>
+
+  <section class="text">
+    <h2>What she's reading</h2>
+    <div id="words"></div>
+  </section>
+</main>
+
+<script type="application/json" id="data">{"audio":"reply.mp3","text":"Nothing has been read yet."}</script>
+<script>
+{
+  const data = JSON.parse(document.getElementById('data').textContent);
+  const $ = id => document.getElementById(id);
+  const audio = new Audio(data.audio);
+  audio.preload = 'auto';
+
+  // Reply text, one paragraph per blank-line block (as text, never markup).
+  const words = $('words');
+  for (const para of data.text.split(/\n\s*\n/)) {
+    const p = document.createElement('p');
+    p.textContent = para.replace(/\s*\n\s*/g, ' ');
+    words.appendChild(p);
+  }
+
+  const fmt = s => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00';
+  const PLAY = '<path d="M8 5.5v13l11-6.5z"/>', PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
+  let speed = 1;
+  try { speed = parseFloat(localStorage.getItem('voice-speed')) || 1; } catch (e) {}
+
+  function setSpeed(r) {
+    speed = r; audio.playbackRate = r;
+    for (const c of document.querySelectorAll('.chip')) c.setAttribute('aria-pressed', String(+c.dataset.r === r));
+    try { localStorage.setItem('voice-speed', String(r)); } catch (e) {}
+  }
+  setSpeed(speed);
+
+  function show(playing) {
+    $('player').classList.toggle('playing', playing);
+    $('ico').innerHTML = playing ? PAUSE : PLAY;
+    $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  }
+
+  // Sound wave: an animation while she speaks (no audio processing, so playback is never muted).
+  const cv = $('wave'), g = cv.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function draw(t) {
+    const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const n = W < 420 ? 28 : 40, gap = W / n, mid = H / 2, hole = 92;
+    g.fillStyle = 'rgba(255,122,89,.75)';
+    for (let i = 0; i < n; i++) {
+      const x = i * gap + gap / 2;
+      if (Math.abs(x - W / 2) < hole) continue;
+      let v;
+      const fall = 1 - Math.abs(x - W / 2) / (W / 2);
+      if (!audio.paused && !still) v = (.15 + .6 * fall) * (.45 + .55 * Math.abs(Math.sin(t / 170 + i * 1.7) * Math.cos(t / 260 + i * .9)));
+      else v = .08 + (still ? 0 : .05 * Math.sin(t / 700 + i * .6));
+      const h = Math.max(4, v * (H * .8));
+      g.beginPath(); g.roundRect(x - 2.5, mid - h / 2, 5, h, 3); g.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  $('play').addEventListener('click', async () => {
+    if (audio.paused) {
+      try { await audio.play(); $('hint').textContent = 'Reading…'; $('hint').className = 'hint'; }
+      catch (e) { $('hint').textContent = 'Your browser blocked the sound. Tap again, and check your volume isn’t muted.'; $('hint').className = 'hint err'; }
+    } else { audio.pause(); }
+  });
+  for (const c of document.querySelectorAll('.chip')) c.addEventListener('click', () => setSpeed(+c.dataset.r));
+
+  // A new reply starts by itself where the browser allows sound without a tap;
+  // otherwise the button pulses and asks for one tap.
+  let heard = '';
+  try { heard = localStorage.getItem('voice-heard') || ''; } catch (e) {}
+  if (heard !== data.audio) {
+    audio.play().then(() => { $('hint').textContent = 'Reading the new reply…'; })
+      .catch(() => { $('hint').textContent = 'New reply. Tap the button to listen.'; $('player').classList.add('fresh'); });
+  }
+
+  audio.addEventListener('play', () => {
+    show(true); $('player').classList.remove('fresh');
+    try { localStorage.setItem('voice-heard', data.audio); } catch (e) {}
+  });
+  audio.addEventListener('pause', () => { show(false); if (!audio.ended) $('hint').textContent = 'Paused'; });
+  audio.addEventListener('ended', () => { show(false); $('hint').textContent = 'Finished. Tap to hear it again.'; });
+  audio.addEventListener('loadedmetadata', () => {
+    $('dur').textContent = fmt(audio.duration);
+    $('sub').textContent = `Latest reply, read by Ava · ${fmt(audio.duration)}`;
+  });
+  audio.addEventListener('timeupdate', () => {
+    $('cur').textContent = fmt(audio.currentTime);
+    if (audio.duration) $('seek').value = Math.round(audio.currentTime / audio.duration * 1000);
+  });
+  audio.addEventListener('error', () => { $('hint').textContent = 'The audio could not load. Ask Claude to make it again.'; $('hint').className = 'hint err'; });
+  $('seek').addEventListener('input', e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; });
+  document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
+}
+</script>
+</body>
+</html>
