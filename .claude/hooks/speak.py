@@ -286,7 +286,7 @@ def play_file(path):
         ps = (
             "Add-Type -AssemblyName presentationCore;"
             "$p=New-Object System.Windows.Media.MediaPlayer;"
-            f"$p.Open([uri]'{path}');"
+            "$p.Open([uri]'" + path.replace("'", "''") + "');"
             "while(-not $p.NaturalDuration.HasTimeSpan){Start-Sleep -Milliseconds 100};"
             "$p.Play();"
             "Start-Sleep -Milliseconds ([int]$p.NaturalDuration.TimeSpan.TotalMilliseconds + 300);"
@@ -408,7 +408,8 @@ def main():
     elif "--text" in args:
         text = clean_for_speech(args[args.index("--text") + 1])
     else:
-        text = clean_for_speech(text_from_hook_input(sys.stdin.read()))
+        raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")  # Windows would guess another encoding
+        text = clean_for_speech(text_from_hook_input(raw))
 
     if not text:
         return 0
