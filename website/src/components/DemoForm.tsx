@@ -38,7 +38,7 @@ export function DemoForm() {
 
   if (schoolName) {
     return (
-      <div className="rounded-[18px] border border-navy/10 bg-white p-8" role="status">
+      <div className="rounded-r border border-navy/10 bg-white p-8" role="status">
         <p className="text-sm font-semibold text-pine">Request received</p>
         <h2 ref={headingRef} tabIndex={-1} className="mt-3 text-3xl font-semibold tracking-tight text-navy outline-none">
           We will contact your school.
@@ -51,7 +51,7 @@ export function DemoForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="rounded-[18px] border border-navy/10 bg-white p-6 sm:p-8">
+    <form onSubmit={onSubmit} noValidate className="rounded-r border border-navy/10 bg-white p-6 sm:p-8">
       <h2 className="text-2xl font-semibold text-navy">Tell us about your school</h2>
       <p className="mt-2 text-sm leading-6 text-muted">
         A short note is enough. We reply to schools, parents, and canteen operators.

@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ekofi-website",
+  "account_id": "3ed8614c00f3a0bf4c015752fdca7687",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-11-19",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -18,7 +19,7 @@
     "enabled": true
   },
   "workers_dev": true
-  // Attach once e-kofi.com is in this Cloudflare account:
+  // Attach once the e-kofi.com zone is active in this account:
   // "routes": [
   //   { "pattern": "e-kofi.com", "custom_domain": true },
   //   { "pattern": "www.e-kofi.com", "custom_domain": true }

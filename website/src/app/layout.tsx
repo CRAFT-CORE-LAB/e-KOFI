@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
-import { Source_Sans_3 } from 'next/font/google';
+import { Hanken_Grotesk } from 'next/font/google';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
+import { Motion } from '@/components/Motion';
 import { social } from '@/lib/social';
 import './globals.css';
 
-const sans = Source_Sans_3({
+const grotesk = Hanken_Grotesk({
   subsets: ['latin'],
-  weight: ['400', '600', '700'],
-  variable: '--font-source',
+  weight: ['300', '400', '500', '600', '700'],
+  variable: '--font-grotesk',
 });
 
 export const metadata: Metadata = {
@@ -41,14 +42,20 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${sans.variable} bg-cream font-sans text-navy antialiased`}>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+      </head>
+      <body className={`${grotesk.variable} font-sans antialiased`}>
         <a href="#main" className="skip">
           Skip to content
         </a>
         <Header />
-        <main id="main">{children}</main>
+        <div className="curtain">
+          <main id="main">{children}</main>
+        </div>
         <Footer />
+        <Motion />
       </body>
     </html>
   );

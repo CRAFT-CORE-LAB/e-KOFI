@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { PointCards } from '@/components/Blocks';
 import { DemoBand } from '@/components/DemoBand';
-import { FingerprintIcon } from '@/components/Icons';
 import { PageIntro } from '@/components/PageIntro';
+import { ArrowButton } from '@/components/ui';
+import { CounterVisual, PhotoVisual } from '@/components/Visuals';
 
 export const metadata: Metadata = {
   title: 'For canteens',
@@ -25,49 +27,37 @@ const points = [
 
 export default function CanteensPage() {
   return (
-    <div className="rise">
+    <>
       <PageIntro
         eyebrow="For canteens"
         title="Amount, fingerprint, paid."
         lede="The lunch line should keep moving. e-KOFI lets the canteen take a fingerprint payment and keep a clear record of the earning."
-      />
-      <section className="mx-auto grid max-w-6xl items-start gap-6 px-6 pb-16 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="rounded-[18px] bg-navy p-6 text-white sm:p-8">
-          <p className="text-sm font-semibold text-teal">At the counter</p>
-          <ol className="mt-6 space-y-5">
-            <li>
-              <p className="text-sm text-white/60">1 · Meal amount</p>
-              <p className="mt-1 text-3xl font-semibold">800 RWF</p>
-            </li>
-            <li className="flex items-center gap-3">
-              <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-pine">
-                <FingerprintIcon className="h-8 w-8" />
-              </span>
-              <div>
-                <p className="text-sm text-white/60">2 · Student</p>
-                <p className="text-xl font-semibold">Fingerprint</p>
-              </div>
-            </li>
-            <li>
-              <p className="text-sm text-white/60">3 · Result</p>
-              <p className="mt-1 text-3xl font-semibold text-teal">Paid</p>
-            </li>
-          </ol>
-          <p className="mt-6 text-sm leading-6 text-white/70">An example meal. The reader confirms the student, then the wallet pays the canteen.</p>
+        visual={
+          <PhotoVisual src="/images/canteen-counter.webp" alt="A school canteen counter with drinks and snacks." position="40% 50%" />
+        }
+      >
+        <ArrowButton href="/demo">Request a demo</ArrowButton>
+      </PageIntro>
+
+      <PointCards items={points} glyphs={['counter', 'wallet', 'ledger']} cols={3} />
+
+      <section className="wrap grid items-center gap-12 pb-[clamp(3rem,6vw,6rem)] lg:grid-cols-2">
+        <div className="card-visual aspect-[4/3] w-full" data-reveal>
+          <CounterVisual />
         </div>
-        <div className="grid gap-4">
-          {points.map((point) => (
-            <article key={point.title} className="rounded-[18px] border border-navy/10 bg-white p-6">
-              <h2 className="text-xl font-semibold">{point.title}</h2>
-              <p className="mt-2 leading-7 text-navy/75">{point.text}</p>
-            </article>
-          ))}
+        <div data-reveal style={{ ['--d' as string]: 1 }}>
+          <p className="eyebrow">At the counter</p>
+          <h2 className="t-h2 mt-4 text-navy">The price, a finger, and Paid.</h2>
+          <p className="mt-6 max-w-lg text-ink/75">
+            An example meal. The reader confirms the student, then the wallet pays the canteen.
+          </p>
         </div>
       </section>
+
       <DemoBand
         title="See a lunch service with e-KOFI"
         text="We will walk through the counter: price, fingerprint, and a payment credited to the canteen."
       />
-    </div>
+    </>
   );
 }

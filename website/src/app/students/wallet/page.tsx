@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function StudentWalletPage() {
   return (
-    <div className="rise pb-16">
+    <div className="rise pb-20 pt-[clamp(7rem,10vw,9rem)]">
       <StudentPortal />
     </div>
   );

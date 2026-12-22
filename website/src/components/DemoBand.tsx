@@ -1,19 +1,32 @@
-import Link from 'next/link';
+import { ArrowButton } from '@/components/ui';
 
-export function DemoBand({ title, text }: { title: string; text: string }) {
+/** Mint call-to-action panel with stacked half-circles on the right. */
+export function DemoBand({
+  title,
+  text,
+  href = '/demo',
+  cta = 'Request a demo',
+}: {
+  title: string;
+  text: string;
+  href?: string;
+  cta?: string;
+}) {
   return (
-    <section className="px-6 pb-20">
-      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 rounded-[18px] bg-navy px-8 py-10 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-2xl font-semibold text-white">{title}</h2>
-          <p className="mt-2 max-w-xl text-white/75">{text}</p>
+    <section className="wrap py-[clamp(4rem,9vw,9rem)]">
+      <div className="relative overflow-hidden rounded-r bg-mint" data-reveal>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 hidden w-[42%] items-center justify-end md:flex">
+          <span className="h-[78%] w-[24%] rounded-l-full bg-gradient-to-r from-white/0 to-white/80" />
+          <span className="h-[78%] w-[24%] rounded-l-full bg-gradient-to-r from-white/0 to-white/80" />
+          <span className="aspect-square h-[78%] rounded-full bg-gradient-to-r from-white/30 to-white/90" />
         </div>
-        <Link
-          href="/demo"
-          className="inline-flex h-12 shrink-0 items-center rounded-full bg-white px-6 text-sm font-semibold text-navy hover:bg-cream"
-        >
-          Request a demo
-        </Link>
+        <div className="relative px-6 py-14 sm:px-12 md:w-[62%] md:py-20 lg:pl-[22%] lg:w-[78%]">
+          <h2 className="t-h2 max-w-xl text-navy">{title}</h2>
+          <p className="mt-5 max-w-lg text-navy/80">{text}</p>
+          <ArrowButton href={href} tone="white" className="mt-8">
+            {cta}
+          </ArrowButton>
+        </div>
       </div>
     </section>
   );

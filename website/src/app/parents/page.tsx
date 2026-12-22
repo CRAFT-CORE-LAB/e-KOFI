@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { PointCards } from '@/components/Blocks';
 import { DemoBand } from '@/components/DemoBand';
-import { FingerprintIcon } from '@/components/Icons';
 import { PageIntro } from '@/components/PageIntro';
+import { ArrowButton, LinkArrow } from '@/components/ui';
+import { WhatsAppTopUp } from '@/components/WhatsAppTopUp';
+import { PhotoVisual, TopUpVisual, WalletVisual } from '@/components/Visuals';
 
 export const metadata: Metadata = {
   title: 'For parents',
@@ -26,57 +28,60 @@ const points = [
 
 export default function ParentsPage() {
   return (
-    <div className="rise">
+    <>
       <PageIntro
         eyebrow="For parents"
         title="Meal money your child can use with a fingerprint."
         lede="Put lunch money in one wallet. At the canteen, your child places a finger, and the meal is paid from that balance."
-      />
-      <div className="mx-auto max-w-6xl px-6 pb-10">
-        <Link
-          href="/parents/wallet"
-          className="flex min-h-[4.5rem] flex-col justify-center rounded-2xl bg-navy px-6 py-5 text-white hover:bg-[#16345c] sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div>
-            <p className="text-xl font-semibold">Top up my child&apos;s wallet</p>
-            <p className="mt-1 text-base text-white/85">Use the Student ID only. No account to create.</p>
-          </div>
-          <span className="mt-3 inline-flex h-12 items-center rounded-full bg-teal px-6 text-base font-semibold text-navy sm:mt-0">
-            Open parent wallet
-          </span>
-        </Link>
-      </div>
-      <section className="mx-auto grid max-w-6xl items-start gap-6 px-6 pb-16 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="grid gap-4">
-          {points.map((point) => (
-            <article key={point.title} className="rounded-[18px] border border-navy/10 bg-white p-6">
-              <h2 className="text-xl font-semibold">{point.title}</h2>
-              <p className="mt-2 leading-7 text-navy/75">{point.text}</p>
-            </article>
-          ))}
+        visual={<TopUpVisual />}
+      >
+        <ArrowButton href="/parents/wallet">Top up my child’s wallet</ArrowButton>
+        <p className="mt-4 text-sm text-ink/60">Use the Student ID only. No account to create.</p>
+        <LinkArrow href="#whatsapp" className="mt-6 text-navy">
+          Or top up with a WhatsApp message
+        </LinkArrow>
+      </PageIntro>
+
+      <WhatsAppTopUp />
+
+      <PointCards items={points} glyphs={['wallet', 'fingerprint', 'ledger']} cols={3} />
+
+      <section
+        aria-labelledby="cash-title"
+        className="wrap grid items-center gap-12 pb-[clamp(3rem,6vw,6rem)] lg:grid-cols-2"
+      >
+        <div className="card-visual aspect-[3/2] w-full" data-reveal>
+          <PhotoVisual src="/images/empty-wallet.webp" alt="An empty wallet: cash that was lost or taken." position="50% 55%" />
         </div>
-        <aside className="rounded-[18px] border border-navy/10 bg-white p-6" aria-label="Example wallet">
-          <p className="text-sm font-semibold text-pine">Example wallet</p>
-          <p className="mt-4 text-sm text-muted">Student balance</p>
-          <p className="mt-1 text-4xl font-semibold tracking-tight">12,400 RWF</p>
-          <div className="mt-6 flex items-center gap-3 rounded-2xl bg-cream px-4 py-4">
-            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-teal/15 text-pine">
-              <FingerprintIcon />
-            </span>
-            <div>
-              <p className="font-semibold">Lunch · Paid</p>
-              <p className="text-sm text-muted">Today · 800 RWF</p>
-            </div>
-          </div>
-          <p className="mt-4 text-sm leading-6 text-muted">
+        <div data-reveal style={{ ['--d' as string]: 1 }}>
+          <p className="eyebrow">Why a wallet</p>
+          <h2 id="cash-title" className="t-h2 mt-4 text-navy">
+            Cash in a pocket can be lost or taken.
+          </h2>
+          <p className="mt-6 max-w-lg text-ink/75">
+            Money in the e-KOFI wallet is spent at the canteen with your child’s fingerprint, and what is left stays in
+            the wallet for the next meal.
+          </p>
+        </div>
+      </section>
+
+      <section className="wrap grid items-center gap-12 pb-[clamp(3rem,6vw,6rem)] lg:grid-cols-2">
+        <div data-reveal>
+          <p className="eyebrow">Example wallet</p>
+          <h2 className="t-h2 mt-4 text-navy">See what lunch money was spent on.</h2>
+          <p className="mt-6 max-w-lg text-ink/75">
             An example only. A real wallet shows your child’s balance and the meals paid by fingerprint.
           </p>
-        </aside>
+        </div>
+        <div className="card-visual aspect-[4/3] w-full" data-reveal style={{ ['--d' as string]: 1 }}>
+          <WalletVisual />
+        </div>
       </section>
+
       <DemoBand
         title="Ask your school about e-KOFI"
         text="Parents are welcome to request a demo. We will explain how the wallet and the fingerprint work together."
       />
-    </div>
+    </>
   );
 }
