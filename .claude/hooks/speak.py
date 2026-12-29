@@ -22,6 +22,10 @@ Settings (environment variables, all optional):
   CLAUDE_VOICE_MAX_CHARS  longest text to read (default 6000)
   CLAUDE_VOICE_OFF=1      mute without removing the hook
 
+It stays quiet while another app uses the microphone (a call or meeting) and
+stops mid-sentence if one starts, on Windows and Linux. It also stays quiet
+while the file ~/.claude/voice/muted exists.
+
 Manual use:
   python3 speak.py --text "Hello there"     speak any text
   python3 speak.py --test                   speak a short test sentence
@@ -44,6 +48,7 @@ DEFAULT_RATE = "-5%"
 STATE_DIR = os.path.join(os.path.expanduser("~"), ".claude", "voice")
 PID_FILE = os.path.join(STATE_DIR, "speaking.pid")
 LAST_AUDIO = os.path.join(STATE_DIR, "last-reply.mp3")
+MUTE_FILE = os.path.join(STATE_DIR, "muted")  # create this file to silence the voice
 
 
 # --------------------------------------------------------------------------
@@ -346,6 +351,84 @@ def speak_builtin(text):
     return False
 
 
+def _windows_mic_in_use():
+    """Windows records, per app, when it last started and stopped using the
+    microphone (the same record behind the taskbar's microphone icon).
+    Started but not yet stopped means it is using the microphone now."""
+    import winreg
+
+    base = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
+
+    def busy(key):
+        try:
+            start = winreg.QueryValueEx(key, "LastUsedTimeStart")[0]
+            stop = winreg.QueryValueEx(key, "LastUsedTimeStop")[0]
+            return start > 0 and stop == 0
+        except OSError:
+            return False
+
+    def walk(path):
+        try:
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, path)
+        except OSError:
+            return False
+        with key:
+            i = 0
+            while True:
+                try:
+                    name = winreg.EnumKey(key, i)
+                except OSError:
+                    return False
+                i += 1
+                sub = path + "\\" + name
+                if name == "NonPackaged":
+                    if walk(sub):
+                        return True
+                    continue
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, sub) as k:
+                        if busy(k):
+                            return True
+                except OSError:
+                    pass
+
+    return walk(base)
+
+
+def mic_in_use():
+    """True when another app is recording from the microphone, such as a call."""
+    try:
+        system = platform.system()
+        if system == "Windows":
+            return _windows_mic_in_use()
+        if system == "Linux" and shutil.which("pactl"):
+            out = subprocess.run(["pactl", "list", "short", "source-outputs"],
+                                 capture_output=True, text=True, timeout=3).stdout
+            return bool(out.strip())
+    except Exception:
+        pass
+    return False  # macOS: no simple check, so it does not hold back there
+
+
+def keep_quiet():
+    """Muted by hand, or a call or recording is using the microphone."""
+    return os.path.exists(MUTE_FILE) or mic_in_use()
+
+
+def _hush_when_mic_starts():
+    """Stop talking the moment a call or recording starts mid-reply."""
+    import threading
+    import time
+
+    def watch():
+        while True:
+            time.sleep(1)
+            if keep_quiet():
+                _on_terminate(None, None)
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def speak(text, out_path=None):
     os.makedirs(STATE_DIR, exist_ok=True)
     if out_path:
@@ -358,6 +441,12 @@ def speak(text, out_path=None):
     except OSError:
         pass
     signal.signal(signal.SIGTERM, _on_terminate)
+
+    # Cloud sessions have no speakers or microphone: nothing to hold back there.
+    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() not in ("1", "true"):
+        if keep_quiet():
+            return True
+        _hush_when_mic_starts()
 
     # Cloud sessions have no speakers: save the audio instead of playing it.
     if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() in ("1", "true"):
